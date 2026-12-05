@@ -77,6 +77,9 @@ Crear un archivo `.env` en `backend/.env` con al menos:
 ```env
 PORT=3000
 DATABASE_URL=postgresql://usuario:password@host:5432/dbname?sslmode=require
+APIBANCO_SERVICE_TOKEN=secreto-compartido-aleatorio-de-al-menos-32-bytes
+APIBANCO_CALLBACK_URL=https://apibanco-4ytc.onrender.com/v1/checkout/bank-callback
+BANK_FRONTEND_URL=https://bancokike-45795.web.app
 JWT_SECRET=una_clave_segura_de_al_menos_32_caracteres
 JWT_ACCESS_SECRET=
 JWT_REFRESH_SECRET=
@@ -98,6 +101,8 @@ En producción, configura las variables en el servicio privado del backend en Re
 El frontend Firebase y la API Render son orígenes distintos: usa `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=none` y configura `FRONTEND_URL` con el origen exacto del sitio (sin ruta). CORS habilita credenciales únicamente para los orígenes permitidos, y las mutaciones con cookies validan el encabezado `Origin`. Para desarrollo local usa `COOKIE_SECURE=false` y `COOKIE_SAME_SITE=lax`. El backend admite expiraciones de Access Token de 5 a 10 minutos y Refresh Token de hasta 7 días.
 
 La autenticación web requiere verificar por SMS tanto al iniciar sesión como al crear una cuenta. Los JWT se guardan únicamente en cookies `HttpOnly`; el Refresh Token se almacena como hash en `auth_sessions` y se rota en cada renovación. Las sesiones vencen tras 15 minutos sin actividad (configurable entre 1 y 60 minutos mediante `SESSION_IDLE_TIMEOUT_MINUTES`); el backend verifica la inactividad al autenticar y renovar, y limpia periódicamente las sesiones vencidas. El servicio también revoca la sesión si detecta la reutilización de un token anterior. El endpoint de envío de SMS admite hasta cinco solicitudes por IP cada 15 minutos y conserva el límite adicional de un envío por teléfono cada minuto.
+
+El checkout comercial agregado es exclusivamente de Sandbox. `APIBANCO_SERVICE_TOKEN` debe coincidir con `BANK_INTEGRATION_TOKEN` de APIBANCO y ser un secreto aleatorio de al menos 32 bytes; no reutilices una API key. `APIBANCO_CALLBACK_URL` debe ser la URL HTTPS base de callback, sin query string. En bases existentes, aplica `backend/migrations/001_commercial_checkout_cancellation.sql` con una cuenta de migración antes del despliegue. Para probar pagos, crea un comercio en `/api/admin/integration-merchants` asociado a una cuenta ficticia. La autorización del cliente requiere sesión bancaria administrada con verificación SMS; un JWT legacy no puede aprobar pagos.
 
 ---
 
@@ -127,6 +132,11 @@ Rutas relevantes:
 - `POST /api/contador/depositos/autenticar` — autentica cuenta y NIP desde el contador
 - `POST /api/contador/depositos/preparar` — valida los conteos declarado/detectado y calcula el importe
 - `POST /api/contador/depositos/confirmar` — acredita el depósito al recibir la confirmación `A`
+- `POST /api/admin/integration-merchants` — registra un comercio Sandbox asociado a una cuenta de prueba; requiere administrador.
+- `GET /api/integrations/merchants/:id` — consulta del comercio para APIBANCO; requiere `x-apibanco-service-token`.
+- `POST /api/integrations/payment-authorizations` — crea/reutiliza autorización pendiente; solo servicio APIBANCO.
+- `GET /api/integrations/payment-authorizations/:id` y `POST /api/integrations/payment-authorizations/:id/approve` — consultar y autorizar desde una sesión bancaria autenticada; la aprobación requiere sesión SMS administrada.
+- `POST /api/integrations/payments` y `GET /api/integrations/payments/by-session/:sessionId` — captura idempotente y reconciliación; solo servicio APIBANCO.
 
 ---
 

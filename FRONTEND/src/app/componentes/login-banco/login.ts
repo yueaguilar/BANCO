@@ -128,6 +128,8 @@ export class LoginBanco {
     if (response.bankData) localStorage.setItem('bankData', JSON.stringify(response.bankData));
     else localStorage.removeItem('bankData');
     this.cdr.markForCheck();
-    void this.router.navigate(['/app']);
+    const returnUrl = new URLSearchParams(window.location.search).get('returnUrl') || '';
+    if (/^\/autorizar-pago\/[0-9a-f-]{36}$/i.test(returnUrl)) void this.router.navigateByUrl(returnUrl);
+    else void this.router.navigate(['/app']);
   }
 }

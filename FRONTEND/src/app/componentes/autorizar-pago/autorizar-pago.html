@@ -1,0 +1,22 @@
+<main class="payment-shell">
+  <section class="payment-card" aria-labelledby="payment-title">
+    <img src="/logo2.png" alt="Banco KIKE" class="payment-logo">
+    <p class="eyebrow">Autorización de compra · Sandbox</p>
+    <h1 id="payment-title">Confirmar pago</h1>
+    <p class="intro">Revisa el comercio, el pedido y el importe antes de autorizar.</p>
+    <p *ngIf="loading" role="status" class="notice">Consultando solicitud segura…</p>
+    <div *ngIf="payment && !loading" class="payment-details">
+      <div><span>Comercio</span><strong>{{payment.merchant_name}}</strong></div>
+      <div><span>Pedido</span><strong>{{payment.order_reference}}</strong></div>
+      <div class="amount"><span>Total</span><strong>{{amountMajor | currency:payment.currency:'symbol':'1.2-2'}}</strong></div>
+      <p class="notice">Al autorizar, Banco KIKE verificará la sesión y el saldo. El comercio recibirá únicamente el resultado.</p>
+      <button class="authorize-button" type="button" (click)="approve()" [disabled]="approving || payment.status !== 'pending'">
+        {{approving ? 'Procesando autorización…' : 'Autorizar pago'}}
+      </button>
+      <p class="expiry">Solicitud válida hasta {{payment.expires_at | date:'short'}}</p>
+    </div>
+    <p *ngIf="error" class="error" role="alert">{{error}}</p>
+    <p class="secure-note">La contraseña y el código SMS se ingresan solo en Banco KIKE. No compartimos credenciales con el restaurante.</p>
+    <a routerLink="/app" class="back-link">Cancelar y volver al banco</a>
+  </section>
+</main>

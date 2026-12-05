@@ -179,6 +179,56 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_depositos_contador_activo
 CREATE INDEX IF NOT EXISTS idx_depositos_cuenta_created_at
     ON depositos (cuenta_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS commercial_merchants (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(160) NOT NULL CHECK (length(name) BETWEEN 2 AND 160),
+    account_id INTEGER NOT NULL UNIQUE REFERENCES cuentas(id) ON DELETE RESTRICT,
+    active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS commercial_payment_authorizations (
+    id UUID PRIMARY KEY,
+    merchant_id UUID NOT NULL REFERENCES commercial_merchants(id) ON DELETE RESTRICT,
+    amount_minor BIGINT NOT NULL CHECK (amount_minor BETWEEN 1 AND 999999999999),
+    currency CHAR(3) NOT NULL CHECK (currency = 'MXN'),
+    order_reference VARCHAR(120) NOT NULL,
+    callback_url TEXT NOT NULL CHECK (callback_url LIKE 'https://%'),
+    state_hash BYTEA NOT NULL UNIQUE,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'approved', 'consumed', 'rejected', 'expired', 'cancelled')),
+    customer_user_id INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+    customer_account_id INTEGER REFERENCES cuentas(id) ON DELETE RESTRICT,
+    authorization_code_hash BYTEA UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    approved_at TIMESTAMPTZ,
+    code_expires_at TIMESTAMPTZ,
+    UNIQUE (merchant_id, order_reference),
+    CHECK ((status = 'pending' AND approved_at IS NULL AND authorization_code_hash IS NULL)
+        OR (status IN ('approved', 'consumed') AND approved_at IS NOT NULL AND authorization_code_hash IS NOT NULL)
+        OR status IN ('rejected', 'expired', 'cancelled'))
+);
+
+CREATE TABLE IF NOT EXISTS commercial_payments (
+    transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    external_session_id UUID NOT NULL UNIQUE REFERENCES commercial_payment_authorizations(id) ON DELETE RESTRICT,
+    merchant_id UUID NOT NULL REFERENCES commercial_merchants(id) ON DELETE RESTRICT,
+    order_reference VARCHAR(120) NOT NULL,
+    customer_account_id INTEGER NOT NULL REFERENCES cuentas(id) ON DELETE RESTRICT,
+    merchant_account_id INTEGER NOT NULL REFERENCES cuentas(id) ON DELETE RESTRICT,
+    amount_minor BIGINT NOT NULL CHECK (amount_minor BETWEEN 1 AND 999999999999),
+    currency CHAR(3) NOT NULL CHECK (currency = 'MXN'),
+    status VARCHAR(20) NOT NULL CHECK (status IN ('processing', 'paid', 'rejected', 'failed')),
+    failure_code VARCHAR(48),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    confirmed_at TIMESTAMPTZ,
+    UNIQUE (merchant_id, order_reference),
+    CHECK ((status = 'paid' AND confirmed_at IS NOT NULL AND failure_code IS NULL)
+        OR (status = 'processing' AND confirmed_at IS NULL AND failure_code IS NULL)
+        OR (status IN ('rejected', 'failed') AND confirmed_at IS NULL AND failure_code IS NOT NULL))
+);
+
 CREATE TABLE IF NOT EXISTS movimientos (
     id BIGSERIAL PRIMARY KEY,
     cuenta_id INTEGER NOT NULL REFERENCES cuentas(id) ON DELETE RESTRICT,
@@ -186,8 +236,12 @@ CREATE TABLE IF NOT EXISTS movimientos (
     monto NUMERIC(12,2) NOT NULL CHECK (monto > 0),
     descripcion TEXT NOT NULL,
     referencia_id UUID NOT NULL UNIQUE,
+    payment_transaction_id UUID REFERENCES commercial_payments(transaction_id) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS payment_transaction_id UUID
+    REFERENCES commercial_payments(transaction_id) ON DELETE RESTRICT;
 
 CREATE INDEX IF NOT EXISTS idx_movimientos_cuenta_created_at
     ON movimientos (cuenta_id, created_at DESC);

@@ -13,6 +13,7 @@ import { Servicios } from './componentes/servicios-banco/servicios';
 import { Transferir } from './componentes/transferencia.banco/transferir';
 import { Verificacion } from './componentes/veri-banco/veri';
 import { DepositoContador } from './componentes/deposito-contador/deposito-contador';
+import { AutorizarPago } from './componentes/autorizar-pago/autorizar-pago';
 import { authGuard } from './services/auth.guard';
 
 export const routes: Routes = [
@@ -22,6 +23,7 @@ export const routes: Routes = [
   { path: 'signup', redirectTo: 'registro' },
   { path: 'app', component: Principal, canActivate: [authGuard] },
   { path: 'deposito-contador', component: DepositoContador, canActivate: [authGuard] },
+  { path: 'autorizar-pago/:id', component: AutorizarPago, canActivate: [authGuard] },
   { path: 'cuenta', component: Cuenta, canActivate: [authGuard] },
   { path: 'mas', component: Mas, canActivate: [authGuard] },
   { path: 'movimientos', component: Movimientos, canActivate: [authGuard] },
